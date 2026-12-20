@@ -1,0 +1,20 @@
+JAVIYANI POST MAKER - iPhone app
+
+1. PUT IT ONLINE (free, GitHub Pages)
+   - Sign up at github.com
+   - New repository -> name: postmaker -> Public -> Create
+   - "uploading an existing file" -> drag in ALL files from this folder -> Commit
+   - Settings -> Pages -> Branch: main, folder: / (root) -> Save
+   - After 1-2 minutes your app is at:  https://YOUR-USERNAME.github.io/postmaker/
+
+   (Or put the folder on your own website, e.g. javiyani.mv/postmaker - it must be https)
+
+2. INSTALL ON IPHONE
+   - Open that link in SAFARI
+   - Tap Share -> Add to Home Screen -> Add
+   - The Javiyani icon appears on your Home Screen
+
+3. USE
+   - Save image -> share sheet opens -> "Save Image" -> it's in Photos
+
+UPDATING: replace index.html on GitHub, and change 'javiyani-v1' to 'javiyani-v2' in sw.js.

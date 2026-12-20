@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="dv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080e0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Javiyani">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Javiyani post maker</title>
+<style>
+@font-face{font-family:"Maumoon";src:url("maumoon.otf") format("opentype");font-display:block}
+:root{color-scheme:dark;--bg:#080e0c;--card:#121a17;--line:#24302b;--ink:#f2f5f3;--mute:#93a39c;--acc:#e6303b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:1000px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));display:grid;gap:18px}
+@media(min-width:820px){main{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.prev{position:sticky;top:16px}}
+h1{font-size:22px;margin:0 0 2px;line-height:1.1}
+.sub{color:var(--mute);font-size:14px;margin:0}
+.prev canvas{width:100%;height:auto;display:block;border-radius:10px;background:#000;box-shadow:0 8px 30px #0008;touch-action:none}
+.hint{color:var(--mute);font-size:13px;margin:8px 0 0;text-align:center}
+.panel{display:grid;gap:14px}
+label{font-size:14px;color:var(--mute);display:block;margin-bottom:6px}
+textarea{width:100%;min-height:110px;font:22px/1.6 "Maumoon",sans-serif;direction:rtl;text-align:right;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px}
+textarea:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px system-ui,sans-serif;cursor:pointer}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=file]{display:none}
+.sl{display:grid;grid-template-columns:5.5em 1fr 3em;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--acc);height:44px}
+.out img{width:100%;border-radius:10px;display:block}
+.out p{color:var(--mute);font-size:13px;text-align:center}
+.colors{display:grid;gap:10px}
+.sw{display:flex;flex-wrap:wrap;gap:10px}
+.sw button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;position:relative;overflow:hidden}
+.sw button span{position:absolute;inset:50% 0 0 0}
+.sw button.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+.pk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pk label{margin:0;font-size:12px;text-align:center;display:grid;gap:4px;justify-items:center}
+.pk input{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:none;padding:2px;cursor:pointer}
+.msg{font-size:14px;color:var(--mute);min-height:1em;text-align:center}
+</style>
+<main>
+  <div class="prev">
+    <canvas id="cv" width="1080" height="1350"></canvas>
+    <p class="hint">Drag the photo to move it</p>
+  </div>
+  <div class="panel">
+    <div>
+      <h1>Javiyani post maker</h1>
+      <p class="sub">Photo + headline → 1080×1350 post</p>
+    </div>
+    <label class="btn" for="photo">📷 Choose photo</label>
+    <input type="file" id="photo" accept="image/*">
+    <div>
+      <label for="head">Headline</label>
+      <textarea id="head" placeholder="ސުރުޚީ މިތަނުގައި ލިޔުއްވާ"></textarea>
+    </div>
+    <div class="sl"><span>Zoom</span><input type="range" id="zoom" min="100" max="250" value="100"><span id="zv">100%</span></div>
+    <div class="sl"><span>Text size</span><input type="range" id="fs" min="40" max="90" value="72"><span id="fv">72</span></div>
+    <div class="colors">
+      <label>Colours</label>
+      <div class="sw" id="sw"></div>
+      <div class="pk">
+        <label>Background<input type="color" id="c_bg"></label>
+        <label>Headline<input type="color" id="c_text"></label>
+        <label>Line<input type="color" id="c_bar"></label>
+        <label>Logos<input type="color" id="c_logo"></label>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn" id="reset" type="button">Reset photo</button>
+      <label class="btn" for="font">Other font</label>
+    </div>
+    <input type="file" id="font" accept=".ttf,.otf,.woff,.woff2">
+    <button class="btn main" id="dl" type="button">⬇ Save image</button>
+    <div class="msg" id="msg"></div>
+    <div class="out" id="out" hidden>
+      <img id="outimg" alt="Finished post">
+      <p>If it didn't save, long-press the image → Save to Photos</p>
+    </div>
+  </div>
+</main>
+<script>
+{
+const W=1080,H=1350;
+const PRESETS=[
+ {name:'Classic',bg:'#080e0c',text:'#ffffff',bar:'#ffffff',logo:'#ffffff'},
+ {name:'Red',bg:'#5a0b10',text:'#ffffff',bar:'#ff4d57',logo:'#ffffff'},
+ {name:'Navy',bg:'#0a1633',text:'#ffffff',bar:'#f5c518',logo:'#ffffff'},
+ {name:'Green',bg:'#06281c',text:'#ffffff',bar:'#3ddc84',logo:'#ffffff'},
+ {name:'Purple',bg:'#1e0b33',text:'#ffffff',bar:'#c08bff',logo:'#ffffff'},
+ {name:'Light',bg:'#f4f4f1',text:'#111111',bar:'#e6303b',logo:'#111111'}
+];
+let C={...PRESETS[0]};
+try{const s=JSON.parse(localStorage.getItem('jv_colors')||'null');if(s&&s.bg)C={...C,...s};}catch{}
+const rgb=h=>{const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]};
+const tinted=document.createElement('canvas');tinted.width=W;tinted.height=H;
+let tintKey='';
+function frameTinted(){
+  if(tintKey===C.logo)return tinted;
+  const t=tinted.getContext('2d');t.clearRect(0,0,W,H);t.globalCompositeOperation='source-over';
+  t.drawImage(frame,0,0,W,H);t.globalCompositeOperation='source-in';t.fillStyle=C.logo;t.fillRect(0,0,W,H);
+  t.globalCompositeOperation='source-over';tintKey=C.logo;return tinted;
+}
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const frame=new Image();frame.src='frame.png';
+let photo=null,zoom=1,offX=0,offY=0,fontFamily='"Maumoon"';
+
+// photo area like the sample
+const PY=60,PH=1180;
+
+function fade(y){
+  let a;
+  if(y<110)a=0;else if(y<330)a=(y-110)/220;else if(y<760)a=1;else if(y<1140)a=1-(y-760)/380;else a=0;
+  return a*a*(3-2*a);
+}
+
+function drawPhoto(){
+  if(!photo)return;
+  const s=Math.max(W/photo.width,PH/photo.height)*zoom;
+  const w=photo.width*s,h=photo.height*s;
+  // clamp so photo always covers
+  const maxX=(w-W)/2,maxY=(h-PH)/2;
+  offX=Math.max(-maxX,Math.min(maxX,offX));
+  offY=Math.max(-maxY,Math.min(maxY,offY));
+  const x=(W-w)/2+offX, y=PY+(PH-h)/2+offY;
+  ctx.save();ctx.beginPath();ctx.rect(0,PY,W,PH);ctx.clip();
+  ctx.drawImage(photo,x,y,w,h);ctx.restore();
+}
+
+function overlayFade(){
+  // top + bottom fade to background
+  const g=ctx.createLinearGradient(0,0,0,H);
+  const [r,gg,b]=rgb(C.bg);
+  for(let y=0;y<=H;y+=25)g.addColorStop(y/H,`rgba(${r},${gg},${b},${(1-fade(y)).toFixed(3)})`);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // side vignette
+  for(const [x0,x1] of [[0,140],[W,W-140]]){
+    const s=ctx.createLinearGradient(x0,0,x1,0);
+    s.addColorStop(0,`rgba(${r},${gg},${b},.45)`);s.addColorStop(1,`rgba(${r},${gg},${b},0)`);
+    ctx.fillStyle=s;ctx.fillRect(Math.min(x0,x1),0,140,H);
+  }
+}
+
+function wrap(text,max){
+  const words=text.trim().split(/\s+/).filter(Boolean),lines=[];let cur='';
+  for(const w of words){
+    const t=cur?cur+' '+w:w;
+    if(ctx.measureText(t).width<=max||!cur)cur=t;else{lines.push(cur);cur=w;}
+  }
+  if(cur)lines.push(cur);return lines;
+}
+
+function drawHeadline(){
+  const text=$('head').value.replace(/\s+/g,' ').trim();
+  if(!text)return;
+  let size=+$('fs').value,lines;
+  ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='middle';
+  // shrink to fit 3 lines
+  for(;;){
+    ctx.font=`${size}px ${fontFamily},sans-serif`;
+    lines=wrap(text,800);
+    if(lines.length<=3||size<=40)break;size-=2;
+  }
+  const lh=Math.round(size*1.5),bottom=1120,top=bottom-lh*lines.length,R=975;
+  lines.forEach((l,i)=>{
+    const y=top+i*lh+lh/2;
+    const [r,g,b]=rgb(C.bg);ctx.fillStyle=`rgba(${r},${g},${b},.55)`;ctx.fillText(l,R+2,y+3);
+    ctx.fillStyle=C.text;ctx.fillText(l,R,y);
+  });
+  ctx.fillStyle=C.bar;ctx.fillRect(1003,top+8,4,bottom-top-16);
+}
+
+function render(){
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  if(photo){drawPhoto();overlayFade();}
+  else{ctx.fillStyle='#5c6b65';ctx.font='600 40px system-ui';ctx.textAlign='center';ctx.direction='ltr';ctx.fillText('Choose a photo',W/2,560);}
+  drawHeadline();
+  if(frame.complete&&frame.naturalWidth)ctx.drawImage(frameTinted(),0,0,W,H);
+}
+frame.onload=render;
+
+$('photo').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{photo=img;offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';render();};
+  img.src=URL.createObjectURL(f);
+});
+$('head').addEventListener('input',()=>{try{localStorage.setItem('jv_head',$('head').value)}catch{}render();});
+$('zoom').addEventListener('input',e=>{zoom=e.target.value/100;$('zv').textContent=e.target.value+'%';render();});
+$('fs').addEventListener('input',e=>{$('fv').textContent=e.target.value;render();});
+$('reset').addEventListener('click',()=>{offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';render();});
+
+// custom font
+$('font').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const ff=new FontFace('JvCustom',await f.arrayBuffer());await ff.load();document.fonts.add(ff);
+    fontFamily='"JvCustom"';$('head').style.fontFamily='JvCustom';render();
+    $('msg').textContent='Using your font: '+f.name;
+  }catch{$('msg').textContent='That font file could not be loaded.';}
+});
+
+// drag photo
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(!photo)return;cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,ox:offX,oy:offY};});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const k=W/cv.getBoundingClientRect().width;offX=drag.ox+(e.clientX-drag.x)*k;offY=drag.oy+(e.clientY-drag.y)*k;render();});
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>drag=null);
+
+// export
+$('dl').addEventListener('click',async()=>{
+  render();
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.95));
+  const url=URL.createObjectURL(blob);
+  $('outimg').src=url;$('out').hidden=false;
+  const name='javiyani-'+Date.now()%1000000+'.jpg';
+  const file=new File([blob],name,{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});$('msg').textContent='Choose “Save Image” to put it in Photos.';return;}
+    catch(err){if(err.name==='AbortError')return;}
+  }
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  $('msg').textContent='Saved. Or long-press the image below.';
+  $('out').scrollIntoView({behavior:'smooth'});
+});
+
+const keys=['bg','text','bar','logo'];
+function syncColors(){
+  keys.forEach(k=>$('c_'+k).value=C[k]);
+  [...$('sw').children].forEach((b,i)=>b.classList.toggle('on',keys.every(k=>PRESETS[i][k]===C[k])));
+  try{localStorage.setItem('jv_colors',JSON.stringify(C))}catch{}
+}
+$('sw').innerHTML=PRESETS.map((p,i)=>`<button type="button" aria-label="${p.name}" title="${p.name}" data-i="${i}" style="background:${p.bg}"><span style="background:${p.bar}"></span></button>`).join('');
+$('sw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;C={...PRESETS[+b.dataset.i]};syncColors();render();});
+keys.forEach(k=>$('c_'+k).addEventListener('input',e=>{C[k]=e.target.value;syncColors();render();}));
+syncColors();
+try{const s=localStorage.getItem('jv_head');if(s)$('head').value=s;}catch{}
+document.fonts.load('72px "Maumoon"').then(render).catch(render);
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
