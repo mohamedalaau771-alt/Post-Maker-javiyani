@@ -13,6 +13,7 @@
 <title>Javiyani post maker</title>
 <style>
 @font-face{font-family:"Maumoon";src:url("maumoon.otf") format("opentype");font-display:block}
+@font-face{font-family:"MvMAG";src:url("mvmag.otf") format("opentype");font-display:block}
 :root{color-scheme:dark;--bg:#080e0c;--card:#121a17;--line:#24302b;--ink:#f2f5f3;--mute:#93a39c;--acc:#e6303b}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
@@ -34,6 +35,9 @@ textarea:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px system-ui,sans-serif;cursor:pointer}
 .btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fonts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fonts .btn{font-size:14px;min-height:46px;padding:0 6px;text-align:center}
+.fonts .btn.on{border-color:var(--acc);background:#2a1215}
 input[type=file]{display:none}
 .sl{display:grid;grid-template-columns:5.5em 1fr 3em;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
 input[type=range]{width:100%;accent-color:var(--acc);height:44px}
@@ -64,6 +68,11 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
     </div>
     <div class="sl"><span>Zoom</span><input type="range" id="zoom" min="100" max="250" value="100"><span id="zv">100%</span></div>
     <div class="sl"><span>Text size</span><input type="range" id="fs" min="40" max="90" value="72"><span id="fv">72</span></div>
+    <div class="fonts" id="fonts">
+      <button class="btn" type="button" data-f="Maumoon">Maumoon</button>
+      <button class="btn" type="button" data-f="MvMAG">MV MAG Round</button>
+      <label class="btn" for="font" id="fother">Other font</label>
+    </div>
     <label class="btn" for="photo">📷 Choose photo</label>
     <input type="file" id="photo" accept="image/*">
     <div>
@@ -84,10 +93,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
         <label>Logos<input type="color" id="c_logo"></label>
       </div>
     </div>
-    <div class="row">
-      <button class="btn" id="reset" type="button">Reset photo</button>
-      <label class="btn" for="font">Other font</label>
-    </div>
+    <button class="btn" id="reset" type="button">Reset photo</button>
     <input type="file" id="font" accept=".ttf,.otf,.woff,.woff2">
     <button class="btn main" id="dl" type="button">⬇ Save image</button>
     <div class="msg" id="msg"></div>
@@ -253,12 +259,22 @@ $('zoom').addEventListener('input',e=>{zoom=e.target.value/100;$('zv').textConte
 $('fs').addEventListener('input',e=>{$('fv').textContent=e.target.value;render();});
 $('reset').addEventListener('click',()=>{offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';render();});
 
+// font buttons
+function setFont(name){
+  fontFamily='"'+name+'"';$('head').style.fontFamily=`"${name}",sans-serif`;
+  document.querySelectorAll('#fonts .btn').forEach(b=>b.classList.toggle('on',(b.dataset.f||'JvCustom')===name));
+  if(name!=='JvCustom'){try{localStorage.setItem('jv_font',name)}catch{}}
+  document.fonts.load(`72px "${name}"`).then(render).catch(render);
+}
+$('fonts').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(b){setFont(b.dataset.f);$('msg').textContent='';}});
+let savedFont='Maumoon';try{const v=localStorage.getItem('jv_font');if(v==='MvMAG'||v==='Maumoon')savedFont=v;}catch{}
+setFont(savedFont);
 // custom font
 $('font').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f)return;
   try{
     const ff=new FontFace('JvCustom',await f.arrayBuffer());await ff.load();document.fonts.add(ff);
-    fontFamily='"JvCustom"';$('head').style.fontFamily='JvCustom';render();
+    setFont('JvCustom');
     $('msg').textContent='Using your font: '+f.name;
   }catch{$('msg').textContent='That font file could not be loaded.';}
 });
