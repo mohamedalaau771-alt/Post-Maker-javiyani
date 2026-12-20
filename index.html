@@ -39,6 +39,9 @@ input[type=file]{display:none}
 input[type=range]{width:100%;accent-color:var(--acc);height:44px}
 .out img{width:100%;border-radius:10px;display:block}
 .out p{color:var(--mute);font-size:13px;text-align:center}
+.colors,.edits{display:grid;gap:10px}
+.edhead{display:flex;justify-content:space-between;align-items:center}
+.edhead button{background:none;border:0;color:var(--acc);font:600 14px system-ui;min-height:44px;padding:0 4px;cursor:pointer}
 .colors{display:grid;gap:10px}
 .sw{display:flex;flex-wrap:wrap;gap:10px}
 .sw button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;position:relative;overflow:hidden}
@@ -64,6 +67,10 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
     <div>
       <label for="head">Headline</label>
       <textarea id="head" placeholder="ސުރުޚީ މިތަނުގައި ލިޔުއްވާ"></textarea>
+    </div>
+    <div class="edits">
+      <div class="edhead"><label style="margin:0">Photo edit</label><button type="button" id="edreset">Reset edits</button></div>
+      <div id="edlist"></div>
     </div>
     <div class="sl"><span>Zoom</span><input type="range" id="zoom" min="100" max="250" value="100"><span id="zv">100%</span></div>
     <div class="sl"><span>Text size</span><input type="range" id="fs" min="40" max="90" value="72"><span id="fv">72</span></div>
@@ -115,10 +122,46 @@ function frameTinted(){
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 const frame=new Image();frame.src='frame.png';
-let photo=null,zoom=1,offX=0,offY=0,fontFamily='"Maumoon"';
+let src=null,srcData=null,zoom=1,offX=0,offY=0,fontFamily='"Maumoon"';
 
 // photo area like the sample
 const PY=60,PH=1180;
+let photo=null;
+const EDITS=[
+ {k:'exp',n:'Exposure',min:-100,max:100},
+ {k:'con',n:'Contrast',min:-100,max:100},
+ {k:'sat',n:'Saturation',min:-100,max:100},
+ {k:'hue',n:'Hue',min:-180,max:180},
+ {k:'warm',n:'Warmth',min:-100,max:100},
+ {k:'sha',n:'Shadows',min:-100,max:100}
+];
+const E={};EDITS.forEach(e=>E[e.k]=0);
+function applyEdits(){
+  if(!srcData)return;
+  const d=srcData.data,out=new ImageData(srcData.width,srcData.height),o=out.data;
+  // hue + saturation matrix
+  const a=E.hue*Math.PI/180,c=Math.cos(a),sn=Math.sin(a),S=1+E.sat/100;
+  const lr=.213,lg=.715,lb=.072;
+  const H=[lr+c*(1-lr)+sn*(-lr), lg+c*(-lg)+sn*(-lg), lb+c*(-lb)+sn*(1-lb),
+           lr+c*(-lr)+sn*.143, lg+c*(1-lg)+sn*.14, lb+c*(-lb)+sn*(-.283),
+           lr+c*(-lr)+sn*(-(1-lr)), lg+c*(-lg)+sn*lg, lb+c*(1-lb)+sn*lb];
+  const Sm=[lr*(1-S)+S,lg*(1-S),lb*(1-S), lr*(1-S),lg*(1-S)+S,lb*(1-S), lr*(1-S),lg*(1-S),lb*(1-S)+S];
+  const M=[0,0,0,0,0,0,0,0,0];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)M[i*3+j]=Sm[i*3]*H[j]+Sm[i*3+1]*H[3+j]+Sm[i*3+2]*H[6+j];
+  // tone LUTs: exposure, contrast, shadows, warmth
+  const ev=Math.pow(2,E.exp/50),k=(100+E.con)/100,sh=E.sha/100,w=E.warm/100;
+  const mk=bias=>{const L=new Uint8ClampedArray(256);for(let v=0;v<256;v++){let x=v/255*ev;x=(x-.5)*k+.5;x+=sh*.5*Math.max(0,1-x/.5)**2*(x<.5?1:0);x+=bias;L[v]=x*255;}return L};
+  const LR=mk(w*.08),LG=mk(w*.02),LB=mk(-w*.1);
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    let R=M[0]*r+M[1]*g+M[2]*b,G=M[3]*r+M[4]*g+M[5]*b,B=M[6]*r+M[7]*g+M[8]*b;
+    o[i]=LR[R<0?0:R>255?255:R|0];o[i+1]=LG[G<0?0:G>255?255:G|0];o[i+2]=LB[B<0?0:B>255?255:B|0];o[i+3]=255;
+  }
+  if(!photo||photo.width!==src.width){photo=document.createElement('canvas');photo.width=src.width;photo.height=src.height;}
+  photo.getContext('2d').putImageData(out,0,0);
+}
+let pend=false;
+function editChanged(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;applyEdits();render();});}
 
 function fade(y){
   let a;
@@ -193,9 +236,18 @@ frame.onload=render;
 
 $('photo').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
-  const img=new Image();img.onload=()=>{photo=img;offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';render();};
+  const img=new Image();img.onload=()=>{
+    const m=Math.min(1,2000/Math.max(img.width,img.height));
+    src=document.createElement('canvas');src.width=Math.round(img.width*m);src.height=Math.round(img.height*m);
+    const sc=src.getContext('2d',{willReadFrequently:true});sc.drawImage(img,0,0,src.width,src.height);
+    srcData=sc.getImageData(0,0,src.width,src.height);
+    offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';applyEdits();render();
+  };
   img.src=URL.createObjectURL(f);
 });
+$('edlist').innerHTML=EDITS.map(e=>`<div class="sl"><span>${e.n}</span><input type="range" id="ed_${e.k}" min="${e.min}" max="${e.max}" value="0"><span id="edv_${e.k}">0</span></div>`).join('');
+EDITS.forEach(e=>{const r=$('ed_'+e.k);r.addEventListener('input',()=>{E[e.k]=+r.value;$('edv_'+e.k).textContent=r.value;editChanged();});r.addEventListener('dblclick',()=>{r.value=0;r.dispatchEvent(new Event('input'));});});
+$('edreset').addEventListener('click',()=>{EDITS.forEach(e=>{E[e.k]=0;$('ed_'+e.k).value=0;$('edv_'+e.k).textContent='0';});editChanged();});
 $('head').addEventListener('input',()=>{try{localStorage.setItem('jv_head',$('head').value)}catch{}render();});
 $('zoom').addEventListener('input',e=>{zoom=e.target.value/100;$('zv').textContent=e.target.value+'%';render();});
 $('fs').addEventListener('input',e=>{$('fv').textContent=e.target.value;render();});
