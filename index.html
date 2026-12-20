@@ -19,6 +19,7 @@
 @font-face{font-family:"AKVeliBold";src:url("akveli-bold.otf") format("opentype");font-display:block}
 :root{color-scheme:dark;--bg:#080e0c;--card:#121a17;--line:#24302b;--ink:#f2f5f3;--mute:#93a39c;--acc:#e6303b}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -124,6 +125,13 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
 .edtop button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px system-ui;cursor:pointer}
 .edtop #eddone{background:var(--acc);border-color:var(--acc)}
 #edcv{width:100%;max-height:52vh;object-fit:contain;border-radius:10px;background:#000;display:block;touch-action:none}
+.bgrm{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.bgrm .btn{background:var(--bg)}
+.bgopt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bgopt .btn{font-size:14px;min-height:44px}.bgopt .btn.on{border-color:var(--acc);background:#2a1215}
+.bgmsg{font-size:13px;color:var(--mute);text-align:center;min-height:1em;margin:0}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#edcv{background-color:#222;background-image:linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%),linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%);background-size:20px 20px;background-position:0 0,10px 10px}
 .edhint{color:var(--mute);font-size:13px;text-align:center;margin:-6px 0 0}
 </style>
 <div id="editor" hidden role="dialog" aria-label="Edit photo">
@@ -135,6 +143,16 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
     </div>
     <canvas id="edcv"></canvas>
     <p class="edhint">Press and hold the photo to see the original</p>
+    <div class="bgrm">
+      <button class="btn" type="button" id="bgbtn">✂️ Remove background</button>
+      <div class="bar" id="bgbar" hidden><i id="bgfill"></i></div>
+      <p class="bgmsg" id="bgmsg">Works best with people. First time downloads the AI model (about 40 MB).</p>
+      <div class="bgopt" id="bgopt" hidden>
+        <button class="btn" type="button" data-m="color">Colour</button>
+        <button class="btn" type="button" data-m="blur">Blurred</button>
+        <button class="btn" type="button" data-m="undo">Undo</button>
+      </div>
+    </div>
     <div id="edlist"></div>
   </div>
 </div>
@@ -198,7 +216,7 @@ function applyEdits(){
   for(let i=0;i<d.length;i+=4){
     const r=d[i],g=d[i+1],b=d[i+2];
     let R=M[0]*r+M[1]*g+M[2]*b,G=M[3]*r+M[4]*g+M[5]*b,B=M[6]*r+M[7]*g+M[8]*b;
-    o[i]=LR[R<0?0:R>255?255:R|0];o[i+1]=LG[G<0?0:G>255?255:G|0];o[i+2]=LB[B<0?0:B>255?255:B|0];o[i+3]=255;
+    o[i]=LR[R<0?0:R>255?255:R|0];o[i+1]=LG[G<0?0:G>255?255:G|0];o[i+2]=LB[B<0?0:B>255?255:B|0];o[i+3]=d[i+3];
   }
   if(!photo||photo.width!==src.width){photo=document.createElement('canvas');photo.width=src.width;photo.height=src.height;}
   photo.getContext('2d').putImageData(out,0,0);
@@ -229,6 +247,7 @@ function drawPhoto(){
   offY=Math.max(-maxY,Math.min(maxY,offY));
   const x=(W-w)/2+offX, y=PY+(PH-h)/2+offY;
   ctx.save();ctx.beginPath();ctx.rect(0,PY,W,PH);ctx.clip();
+  if(cut&&bgMode==='blur'&&blurC)ctx.drawImage(blurC,x,y,w,h);
   ctx.drawImage(photo,x,y,w,h);ctx.restore();
 }
 
@@ -297,12 +316,55 @@ $('photo').addEventListener('change',e=>{
     src=document.createElement('canvas');src.width=Math.round(img.width*m);src.height=Math.round(img.height*m);
     const sc=src.getContext('2d',{willReadFrequently:true});sc.drawImage(img,0,0,src.width,src.height);
     srcData=sc.getImageData(0,0,src.width,src.height);
+    orig=src;cut=false;blurC=null;$('bgopt').hidden=true;$('bgbtn').hidden=false;$('bgmsg').textContent='Works best with people. First time downloads the AI model (about 40 MB).';
     offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';applyEdits();render();
   };
   img.src=URL.createObjectURL(f);
 });
 $('edlist').innerHTML=EDITS.map(e=>`<div class="sl"><span>${e.n}</span><input type="range" id="ed_${e.k}" min="${e.min}" max="${e.max}" value="0"><span id="edv_${e.k}">0</span></div>`).join('');
 EDITS.forEach(e=>{const r=$('ed_'+e.k);r.addEventListener('input',()=>{E[e.k]=+r.value;$('edv_'+e.k).textContent=r.value;editChanged();});r.addEventListener('dblclick',()=>{r.value=0;r.dispatchEvent(new Event('input'));});});
+// ---- background remover (runs on the phone, photo is not uploaded)
+let orig=null,cut=false,blurC=null,bgMode='color',bgLib=null;
+function setSource(canvas){
+  src=canvas;srcData=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvas.width,canvas.height);
+  photo=null;applyEdits();drawEd();render();
+}
+function markBg(){document.querySelectorAll('#bgopt .btn').forEach(b=>b.classList.toggle('on',b.dataset.m===bgMode));}
+$('bgbtn').addEventListener('click',async()=>{
+  if(!orig)return;
+  const btn=$('bgbtn');btn.disabled=true;$('bgbar').hidden=false;$('bgfill').style.width='3%';
+  $('bgmsg').textContent='Loading AI…';
+  try{
+    if(!bgLib)bgLib=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+    const fn=bgLib.removeBackground||bgLib.default;
+    const blobIn=await new Promise(r=>orig.toBlob(r,'image/png'));
+    const out=await fn(blobIn,{model:'isnet_quint8',output:{format:'image/png'},
+      progress:(key,cur,total)=>{
+        if(total){const pc=Math.round(cur/total*100);$('bgfill').style.width=Math.max(3,pc)+'%';
+          $('bgmsg').textContent=(key.includes('fetch')?'Downloading AI model… ':'Working… ')+pc+'%';}
+      }});
+    $('bgmsg').textContent='Finishing…';
+    const img=await createImageBitmap(out);
+    const c=document.createElement('canvas');c.width=orig.width;c.height=orig.height;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    // blurred copy of the original, for the "Blurred" background option
+    const t=document.createElement('canvas');t.width=Math.max(8,orig.width/24|0);t.height=Math.max(8,orig.height/24|0);
+    const tc=t.getContext('2d');tc.imageSmoothingQuality='high';tc.drawImage(orig,0,0,t.width,t.height);
+    blurC=document.createElement('canvas');blurC.width=orig.width;blurC.height=orig.height;
+    const bc=blurC.getContext('2d');bc.imageSmoothingQuality='high';bc.drawImage(t,0,0,blurC.width,blurC.height);
+    cut=true;bgMode='color';markBg();setSource(c);
+    btn.hidden=true;$('bgopt').hidden=false;$('bgmsg').textContent='Background removed. Choose what goes behind:';
+  }catch(err){
+    console.error(err);$('bgmsg').textContent='Could not remove the background. Check your internet and try again.';
+  }finally{btn.disabled=false;$('bgbar').hidden=true;}
+});
+$('bgopt').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.m==='undo'){cut=false;blurC=null;$('bgopt').hidden=true;$('bgbtn').hidden=false;
+    $('bgmsg').textContent='Works best with people.';setSource(orig);return;}
+  bgMode=b.dataset.m;markBg();render();
+});
+
 $('openedit').addEventListener('click',()=>{
   if(!photo){$('msg').textContent='Choose a photo first.';return;}
   $('editor').hidden=false;document.body.style.overflow='hidden';$('editor').scrollTop=0;drawEd();
