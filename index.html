@@ -38,6 +38,11 @@ textarea:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px system-ui,sans-serif;cursor:pointer}
 .btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:0 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;margin:0;color:var(--ink);font-size:16px;font-weight:600}
+.tog input{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:16px;background:#3a4642;position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s}
+.tog input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
+.tog input:checked{background:#c4241c}.tog input:checked::after{transform:translateX(20px)}
+#bntext{width:100%;min-height:46px;font:700 16px system-ui,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-top:8px;text-transform:uppercase}
 .fonts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .fonts .btn{font-size:14px;min-height:46px;padding:0 6px;text-align:center}
 .fonts .btn.on{border-color:var(--acc);background:#2a1215}
@@ -84,6 +89,10 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
     <div>
       <label for="head">Headline</label>
       <textarea id="head" placeholder="ސުރުޚީ މިތަނުގައި ލިޔުއްވާ"></textarea>
+    </div>
+    <div>
+      <label class="tog" for="bn"><span>🔴 Breaking news label</span><input type="checkbox" id="bn"></label>
+      <input type="text" id="bntext" value="BREAKING NEWS" aria-label="Label text" hidden>
     </div>
     <button class="btn" id="openedit" type="button">🎨 Edit photo</button>
     <div class="colors">
@@ -262,6 +271,15 @@ function drawHeadline(){
     ctx.fillStyle=C.text;ctx.fillText(l,R,y);
   });
   ctx.fillStyle=C.bar;ctx.fillRect(1003,top+8,4,bottom-top-16);
+  if($('bn').checked){
+    const t=($('bntext').value.trim()||'BREAKING NEWS').toUpperCase();
+    ctx.save();ctx.direction='ltr';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='800 40px system-ui,-apple-system,"Segoe UI",Arial,sans-serif';
+    const tw=ctx.measureText(t).width,bw=Math.round(tw+76),bh=82,bx=1007-bw,by=top-bh-22;
+    ctx.fillStyle='#c4241c';ctx.fillRect(bx,by,bw,bh);
+    ctx.fillStyle='#fff';ctx.fillText(t,bx+bw/2,by+bh/2+2);
+    ctx.restore();
+  }
 }
 
 function render(){
@@ -354,6 +372,10 @@ $('sw').innerHTML=PRESETS.map((p,i)=>`<button type="button" aria-label="${p.name
 $('sw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;C={...PRESETS[+b.dataset.i]};syncColors();render();});
 keys.forEach(k=>$('c_'+k).addEventListener('input',e=>{C[k]=e.target.value;syncColors();render();}));
 syncColors();
+try{$('bn').checked=localStorage.getItem('jv_bn')==='1';const t=localStorage.getItem('jv_bntext');if(t)$('bntext').value=t;}catch{}
+$('bntext').hidden=!$('bn').checked;
+$('bn').addEventListener('change',()=>{$('bntext').hidden=!$('bn').checked;try{localStorage.setItem('jv_bn',$('bn').checked?'1':'0')}catch{}render();});
+$('bntext').addEventListener('input',()=>{try{localStorage.setItem('jv_bntext',$('bntext').value)}catch{}render();});
 try{const s=localStorage.getItem('jv_head');if(s)$('head').value=s;}catch{}
 document.fonts.load('72px "Maumoon"').then(render).catch(render);
 render();
