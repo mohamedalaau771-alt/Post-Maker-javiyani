@@ -67,7 +67,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
 <main>
   <div class="prev">
     <canvas id="cv" width="1080" height="1350"></canvas>
-    <p class="hint">Drag the photo to move it</p>
+    <p class="hint">Drag to move · pinch with 2 fingers to zoom</p>
   </div>
   <div class="panel">
     <div>
@@ -166,7 +166,9 @@ const frame=new Image();frame.src='frame.png';
 let src=null,srcData=null,zoom=1,offX=0,offY=0,fontFamily='"Maumoon"';
 
 // photo area like the sample
-const PY=60,PH=1180;
+const PY=0,PH=1350;
+const shade=new Image();shade.src='shade.png';
+const shadeC=document.createElement('canvas');shadeC.width=W;shadeC.height=H;let shadeKey='';
 let photo=null;
 const EDITS=[
  {k:'exp',n:'Exposure',min:-100,max:100},
@@ -231,17 +233,14 @@ function drawPhoto(){
 }
 
 function overlayFade(){
-  // top + bottom fade to background
-  const g=ctx.createLinearGradient(0,0,0,H);
-  const [r,gg,b]=rgb(C.bg);
-  for(let y=0;y<=H;y+=25)g.addColorStop(y/H,`rgba(${r},${gg},${b},${(1-fade(y)).toFixed(3)})`);
-  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  // side vignette
-  for(const [x0,x1] of [[0,140],[W,W-140]]){
-    const s=ctx.createLinearGradient(x0,0,x1,0);
-    s.addColorStop(0,`rgba(${r},${gg},${b},.45)`);s.addColorStop(1,`rgba(${r},${gg},${b},0)`);
-    ctx.fillStyle=s;ctx.fillRect(Math.min(x0,x1),0,140,H);
+  // your gradient (shade.png), coloured with the background colour
+  if(!(shade.complete&&shade.naturalWidth))return;
+  if(shadeKey!==C.bg){
+    const t=shadeC.getContext('2d');t.clearRect(0,0,W,H);t.globalCompositeOperation='source-over';
+    t.drawImage(shade,0,0,W,H);t.globalCompositeOperation='source-in';t.fillStyle=C.bg;t.fillRect(0,0,W,H);
+    t.globalCompositeOperation='source-over';shadeKey=C.bg;
   }
+  ctx.drawImage(shadeC,0,0);
 }
 
 function wrap(text,max){
@@ -289,7 +288,7 @@ function render(){
   drawHeadline();
   if(frame.complete&&frame.naturalWidth)ctx.drawImage(frameTinted(),0,0,W,H);
 }
-frame.onload=render;
+frame.onload=render;shade.onload=()=>{shadeKey='';render();};
 
 $('photo').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
@@ -339,11 +338,31 @@ $('font').addEventListener('change',async e=>{
   }catch{$('msg').textContent='That font file could not be loaded.';}
 });
 
-// drag photo
-let drag=null;
-cv.addEventListener('pointerdown',e=>{if(!photo)return;cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,ox:offX,oy:offY};});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const k=W/cv.getBoundingClientRect().width;offX=drag.ox+(e.clientX-drag.x)*k;offY=drag.oy+(e.clientY-drag.y)*k;render();});
-for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>drag=null);
+// drag to move, pinch (2 fingers) to zoom
+const pts=new Map();let drag=null,pinch=null;
+function setZoom(z){zoom=Math.max(1,Math.min(2.5,z));$('zoom').value=Math.round(zoom*100);$('zv').textContent=Math.round(zoom*100)+'%';}
+function startDrag(){const [p]=[...pts.values()];drag={x:p.x,y:p.y,ox:offX,oy:offY};}
+cv.addEventListener('pointerdown',e=>{
+  if(!photo)return;cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===1)startDrag();
+  else if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:zoom,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,ox:offX,oy:offY};drag=null;}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const k=W/cv.getBoundingClientRect().width;
+  if(pinch&&pts.size>=2){
+    const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    const z0=zoom;setZoom(pinch.z*d/pinch.d);
+    const f=zoom/pinch.z;offX=pinch.ox*f+(mx-pinch.mx)*k;offY=pinch.oy*f+(my-pinch.my)*k;
+    render();
+  }else if(drag){offX=drag.ox+(e.clientX-drag.x)*k;offY=drag.oy+(e.clientY-drag.y)*k;render();}
+});
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{
+  pts.delete(e.pointerId);
+  if(pts.size<2)pinch=null;
+  if(pts.size===1)startDrag();else if(pts.size===0)drag=null;
+});
+cv.addEventListener('wheel',e=>{if(!photo)return;e.preventDefault();setZoom(zoom*(e.deltaY<0?1.06:1/1.06));render();},{passive:false});
 
 // export
 $('dl').addEventListener('click',async()=>{
