@@ -79,10 +79,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
       <label for="head">Headline</label>
       <textarea id="head" placeholder="ސުރުޚީ މިތަނުގައި ލިޔުއްވާ"></textarea>
     </div>
-    <div class="edits">
-      <div class="edhead"><label style="margin:0">Photo edit</label><button type="button" id="edreset">Reset edits</button></div>
-      <div id="edlist"></div>
-    </div>
+    <button class="btn" id="openedit" type="button">🎨 Edit photo</button>
     <div class="colors">
       <label>Colours</label>
       <div class="sw" id="sw"></div>
@@ -103,6 +100,29 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
     </div>
   </div>
 </main>
+<style>
+#editor{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#editor[hidden]{display:none}
+.edwrap{max-width:640px;margin:0 auto;padding:12px 16px 32px;display:grid;gap:14px}
+.edtop{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:1}
+.edtop b{font-size:18px}
+.edtop button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px system-ui;cursor:pointer}
+.edtop #eddone{background:var(--acc);border-color:var(--acc)}
+#edcv{width:100%;max-height:52vh;object-fit:contain;border-radius:10px;background:#000;display:block;touch-action:none}
+.edhint{color:var(--mute);font-size:13px;text-align:center;margin:-6px 0 0}
+</style>
+<div id="editor" hidden role="dialog" aria-label="Edit photo">
+  <div class="edwrap">
+    <div class="edtop">
+      <button type="button" id="edreset">Reset</button>
+      <b>Edit photo</b>
+      <button type="button" id="eddone">Done</button>
+    </div>
+    <canvas id="edcv"></canvas>
+    <p class="edhint">Press and hold the photo to see the original</p>
+    <div id="edlist"></div>
+  </div>
+</div>
 <script>
 {
 const W=1080,H=1350;
@@ -167,7 +187,14 @@ function applyEdits(){
   photo.getContext('2d').putImageData(out,0,0);
 }
 let pend=false;
-function editChanged(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;applyEdits();render();});}
+let showOrig=false;
+function drawEd(){
+  if($('editor').hidden||!photo)return;
+  const ec=$('edcv'),im=showOrig?src:photo,m=Math.min(1,1080/im.width);
+  ec.width=Math.round(im.width*m);ec.height=Math.round(im.height*m);
+  ec.getContext('2d').drawImage(im,0,0,ec.width,ec.height);
+}
+function editChanged(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;applyEdits();drawEd();render();});}
 
 function fade(y){
   let a;
@@ -253,6 +280,15 @@ $('photo').addEventListener('change',e=>{
 });
 $('edlist').innerHTML=EDITS.map(e=>`<div class="sl"><span>${e.n}</span><input type="range" id="ed_${e.k}" min="${e.min}" max="${e.max}" value="0"><span id="edv_${e.k}">0</span></div>`).join('');
 EDITS.forEach(e=>{const r=$('ed_'+e.k);r.addEventListener('input',()=>{E[e.k]=+r.value;$('edv_'+e.k).textContent=r.value;editChanged();});r.addEventListener('dblclick',()=>{r.value=0;r.dispatchEvent(new Event('input'));});});
+$('openedit').addEventListener('click',()=>{
+  if(!photo){$('msg').textContent='Choose a photo first.';return;}
+  $('editor').hidden=false;document.body.style.overflow='hidden';$('editor').scrollTop=0;drawEd();
+});
+$('eddone').addEventListener('click',()=>{$('editor').hidden=true;document.body.style.overflow='';render();});
+const ecv=$('edcv');
+ecv.addEventListener('pointerdown',e=>{showOrig=true;drawEd();});
+for(const t of['pointerup','pointercancel','pointerleave'])ecv.addEventListener(t,()=>{if(showOrig){showOrig=false;drawEd();}});
+ecv.addEventListener('contextmenu',e=>e.preventDefault());
 $('edreset').addEventListener('click',()=>{EDITS.forEach(e=>{E[e.k]=0;$('ed_'+e.k).value=0;$('edv_'+e.k).textContent='0';});editChanged();});
 $('head').addEventListener('input',()=>{try{localStorage.setItem('jv_head',$('head').value)}catch{}render();});
 $('zoom').addEventListener('input',e=>{zoom=e.target.value/100;$('zv').textContent=e.target.value+'%';render();});
