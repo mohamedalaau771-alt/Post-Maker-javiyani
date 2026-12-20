@@ -14,6 +14,9 @@
 <style>
 @font-face{font-family:"Maumoon";src:url("maumoon.otf") format("opentype");font-display:block}
 @font-face{font-family:"MvMAG";src:url("mvmag.otf") format("opentype");font-display:block}
+@font-face{font-family:"AKVeliLight";src:url("akveli-light.otf") format("opentype");font-display:block}
+@font-face{font-family:"AKVeliRegular";src:url("akveli-regular.otf") format("opentype");font-display:block}
+@font-face{font-family:"AKVeliBold";src:url("akveli-bold.otf") format("opentype");font-display:block}
 :root{color-scheme:dark;--bg:#080e0c;--card:#121a17;--line:#24302b;--ink:#f2f5f3;--mute:#93a39c;--acc:#e6303b}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
@@ -71,6 +74,9 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
     <div class="fonts" id="fonts">
       <button class="btn" type="button" data-f="Maumoon">Maumoon</button>
       <button class="btn" type="button" data-f="MvMAG">MV MAG Round</button>
+      <button class="btn" type="button" data-f="AKVeliLight">AK Veli Light</button>
+      <button class="btn" type="button" data-f="AKVeliRegular">AK Veli Regular</button>
+      <button class="btn" type="button" data-f="AKVeliBold">AK Veli Bold</button>
       <label class="btn" for="font" id="fother">Other font</label>
     </div>
     <label class="btn" for="photo">📷 Choose photo</label>
@@ -303,7 +309,7 @@ function setFont(name){
   document.fonts.load(`72px "${name}"`).then(render).catch(render);
 }
 $('fonts').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(b){setFont(b.dataset.f);$('msg').textContent='';}});
-let savedFont='Maumoon';try{const v=localStorage.getItem('jv_font');if(v==='MvMAG'||v==='Maumoon')savedFont=v;}catch{}
+let savedFont='Maumoon';try{const v=localStorage.getItem('jv_font');if(['MvMAG','Maumoon','AKVeliLight','AKVeliRegular','AKVeliBold'].includes(v))savedFont=v;}catch{}
 setFont(savedFont);
 // custom font
 $('font').addEventListener('change',async e=>{
