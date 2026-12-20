@@ -62,6 +62,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
       <h1>Javiyani post maker</h1>
       <p class="sub">Photo + headline → 1080×1350 post</p>
     </div>
+    <div class="sl"><span>Zoom</span><input type="range" id="zoom" min="100" max="250" value="100"><span id="zv">100%</span></div>
+    <div class="sl"><span>Text size</span><input type="range" id="fs" min="40" max="90" value="72"><span id="fv">72</span></div>
     <label class="btn" for="photo">📷 Choose photo</label>
     <input type="file" id="photo" accept="image/*">
     <div>
@@ -72,8 +74,6 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
       <div class="edhead"><label style="margin:0">Photo edit</label><button type="button" id="edreset">Reset edits</button></div>
       <div id="edlist"></div>
     </div>
-    <div class="sl"><span>Zoom</span><input type="range" id="zoom" min="100" max="250" value="100"><span id="zv">100%</span></div>
-    <div class="sl"><span>Text size</span><input type="range" id="fs" min="40" max="90" value="72"><span id="fv">72</span></div>
     <div class="colors">
       <label>Colours</label>
       <div class="sw" id="sw"></div>
