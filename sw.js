@@ -1,5 +1,5 @@
 // Offline support: keeps the app working without internet.
-const CACHE = 'javiyani-v8';   // change the number after updating files
+const CACHE = 'javiyani-v9';   // change the number after updating files
 const FILES = ['./', 'index.html', 'frame.png', 'shade.png', 'maumoon.otf', 'mvmag.otf', 'akveli-light.otf', 'akveli-regular.otf', 'akveli-bold.otf', 'manifest.json',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));

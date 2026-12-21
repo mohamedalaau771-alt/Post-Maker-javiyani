@@ -129,6 +129,10 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
 .bgrm .btn{background:var(--bg)}
 .bgopt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .bgopt .btn{font-size:14px;min-height:44px}.bgopt .btn.on{border-color:var(--acc);background:#2a1215}
+.bgcol{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bgcol button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;font:600 11px system-ui;color:var(--mute)}
+.bgcol button.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+.bgcol input{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:none;padding:2px;cursor:pointer}
 .bgmsg{font-size:13px;color:var(--mute);text-align:center;min-height:1em;margin:0}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #edcv{background-color:#222;background-image:linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%),linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%);background-size:20px 20px;background-position:0 0,10px 10px}
@@ -152,6 +156,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
         <button class="btn" type="button" data-m="blur">Blurred</button>
         <button class="btn" type="button" data-m="undo">Undo</button>
       </div>
+      <div class="bgcol" id="bgcol" hidden aria-label="Background colour"></div>
     </div>
     <div id="edlist"></div>
   </div>
@@ -225,9 +230,14 @@ let pend=false;
 let showOrig=false;
 function drawEd(){
   if($('editor').hidden||!photo)return;
-  const ec=$('edcv'),im=showOrig?src:photo,m=Math.min(1,1080/im.width);
+  const ec=$('edcv'),im=showOrig?(orig||src):photo,m=Math.min(1,1080/im.width);
   ec.width=Math.round(im.width*m);ec.height=Math.round(im.height*m);
-  ec.getContext('2d').drawImage(im,0,0,ec.width,ec.height);
+  const ex=ec.getContext('2d');
+  if(cut&&!showOrig){
+    if(bgMode==='blur'&&blurC)ex.drawImage(blurC,0,0,ec.width,ec.height);
+    else{ex.fillStyle=cutBg||C.bg;ex.fillRect(0,0,ec.width,ec.height);}
+  }
+  ex.drawImage(im,0,0,ec.width,ec.height);
 }
 function editChanged(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;applyEdits();drawEd();render();});}
 
@@ -248,6 +258,7 @@ function drawPhoto(){
   const x=(W-w)/2+offX, y=PY+(PH-h)/2+offY;
   ctx.save();ctx.beginPath();ctx.rect(0,PY,W,PH);ctx.clip();
   if(cut&&bgMode==='blur'&&blurC)ctx.drawImage(blurC,x,y,w,h);
+  if(cut&&bgMode==='color'&&cutBg){ctx.fillStyle=cutBg;ctx.fillRect(0,PY,W,PH);}
   ctx.drawImage(photo,x,y,w,h);ctx.restore();
 }
 
@@ -316,7 +327,7 @@ $('photo').addEventListener('change',e=>{
     src=document.createElement('canvas');src.width=Math.round(img.width*m);src.height=Math.round(img.height*m);
     const sc=src.getContext('2d',{willReadFrequently:true});sc.drawImage(img,0,0,src.width,src.height);
     srcData=sc.getImageData(0,0,src.width,src.height);
-    orig=src;cut=false;blurC=null;$('bgopt').hidden=true;$('bgbtn').hidden=false;$('bgmsg').textContent='Works best with people. First time downloads the AI model (about 40 MB).';
+    orig=src;cut=false;blurC=null;$('bgopt').hidden=true;$('bgcol').hidden=true;$('bgbtn').hidden=false;$('bgmsg').textContent='Works best with people. First time downloads the AI model (about 40 MB).';
     offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';applyEdits();render();
   };
   img.src=URL.createObjectURL(f);
@@ -324,7 +335,20 @@ $('photo').addEventListener('change',e=>{
 $('edlist').innerHTML=EDITS.map(e=>`<div class="sl"><span>${e.n}</span><input type="range" id="ed_${e.k}" min="${e.min}" max="${e.max}" value="0"><span id="edv_${e.k}">0</span></div>`).join('');
 EDITS.forEach(e=>{const r=$('ed_'+e.k);r.addEventListener('input',()=>{E[e.k]=+r.value;$('edv_'+e.k).textContent=r.value;editChanged();});r.addEventListener('dblclick',()=>{r.value=0;r.dispatchEvent(new Event('input'));});});
 // ---- background remover (runs on the phone, photo is not uploaded)
-let orig=null,cut=false,blurC=null,bgMode='color',bgLib=null;
+let orig=null,cut=false,blurC=null,bgMode='color',bgLib=null,cutBg=null;
+const BGC=[null,'#ffffff','#000000','#c4241c','#0a1633','#1d6fe0','#f5c518','#0f7a4a','#7b2ff7'];
+try{const v=localStorage.getItem('jv_cutbg');if(v)cutBg=v==='theme'?null:v;}catch{}
+function drawBgCol(){
+  $('bgcol').innerHTML=BGC.map((c,i)=>c?`<button type="button" data-i="${i}" aria-label="${c}" style="background:${c}"></button>`
+    :`<button type="button" data-i="0" aria-label="Theme colour" style="background:${C.bg}">Theme</button>`).join('')+
+    `<input type="color" id="bgcustom" aria-label="Pick any colour" value="${cutBg||'#336699'}">`;
+  markBgCol();
+}
+function markBgCol(){[...$('bgcol').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',BGC[+b.dataset.i]===cutBg));}
+function showBgCol(){$('bgcol').hidden=!(cut&&bgMode==='color');}
+function setCutBg(v){cutBg=v;try{localStorage.setItem('jv_cutbg',v||'theme')}catch{}markBgCol();drawEd();render();}
+$('bgcol').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setCutBg(BGC[+b.dataset.i]);});
+$('bgcol').addEventListener('input',e=>{if(e.target.id==='bgcustom')setCutBg(e.target.value);});
 function setSource(canvas){
   src=canvas;srcData=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvas.width,canvas.height);
   photo=null;applyEdits();drawEd();render();
@@ -352,7 +376,7 @@ $('bgbtn').addEventListener('click',async()=>{
     const tc=t.getContext('2d');tc.imageSmoothingQuality='high';tc.drawImage(orig,0,0,t.width,t.height);
     blurC=document.createElement('canvas');blurC.width=orig.width;blurC.height=orig.height;
     const bc=blurC.getContext('2d');bc.imageSmoothingQuality='high';bc.drawImage(t,0,0,blurC.width,blurC.height);
-    cut=true;bgMode='color';markBg();setSource(c);
+    cut=true;bgMode='color';markBg();drawBgCol();showBgCol();setSource(c);
     btn.hidden=true;$('bgopt').hidden=false;$('bgmsg').textContent='Background removed. Choose what goes behind:';
   }catch(err){
     console.error(err);$('bgmsg').textContent='Could not remove the background. Check your internet and try again.';
@@ -360,9 +384,9 @@ $('bgbtn').addEventListener('click',async()=>{
 });
 $('bgopt').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.m==='undo'){cut=false;blurC=null;$('bgopt').hidden=true;$('bgbtn').hidden=false;
+  if(b.dataset.m==='undo'){cut=false;blurC=null;$('bgopt').hidden=true;$('bgcol').hidden=true;$('bgbtn').hidden=false;
     $('bgmsg').textContent='Works best with people.';setSource(orig);return;}
-  bgMode=b.dataset.m;markBg();render();
+  bgMode=b.dataset.m;markBg();showBgCol();drawEd();render();
 });
 
 $('openedit').addEventListener('click',()=>{
