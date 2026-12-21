@@ -92,7 +92,9 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
       <textarea id="head" placeholder="ސުރުޚީ މިތަނުގައި ލިޔުއްވާ"></textarea>
     </div>
     <div>
-      <label class="tog" for="bn"><span>🔴 Breaking news label</span><input type="checkbox" id="bn"></label>
+      <label class="tog" for="dt"><span>📅 Dhivehi date (top left)</span><input type="checkbox" id="dt"></label>
+      <input type="date" id="dtval" aria-label="Date" hidden style="width:100%;min-height:46px;font:16px system-ui;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:8px 0">
+      <label class="tog" for="bn" style="margin-top:8px"><span>🔴 Breaking news label</span><input type="checkbox" id="bn"></label>
       <input type="text" id="bntext" value="BREAKING NEWS" aria-label="Label text" hidden>
     </div>
     <button class="btn" id="openedit" type="button">🎨 Edit photo</button>
@@ -334,12 +336,27 @@ function drawHeadline(){
   }
 }
 
+// Dhivehi date next to the logo
+const DV_MONTHS=['ޖަނަވަރީ','ފެބުރުއަރީ','މާރިޗު','އޭޕްރީލް','މެއި','ޖޫން','ޖުލައި','އޮގަސްޓު','ސެޕްޓެމްބަރު','އޮކްޓޫބަރު','ނޮވެމްބަރު','ޑިސެމްބަރު'];
+const DV_DAYS=['އާދިއްތަ','ހޯމަ','އަންގާރަ','ބުދަ','ބުރާސްފަތި','ހުކުރު','ހޮނިހިރު'];
+function localISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function dvDate(){
+  const v=$('dtval').value||localISO(new Date());const [y,m,d]=v.split('-').map(Number);
+  const dt=new Date(y,m-1,d);
+  return DV_DAYS[dt.getDay()]+'، '+d+' '+DV_MONTHS[m-1]+' '+y;
+}
+function drawDate(){
+  ctx.save();ctx.direction='rtl';ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.font=`28px "MvMAG",sans-serif`;ctx.fillStyle=C.logo;
+  ctx.fillText(dvDate(),118,76);ctx.restore();
+}
 function render(){
   ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
   if(photo){drawPhoto();overlayFade();}
   else{ctx.fillStyle='#5c6b65';ctx.font='600 40px system-ui';ctx.textAlign='center';ctx.direction='ltr';ctx.fillText('Choose a photo',W/2,560);}
   drawHeadline();
   if(frame.complete&&frame.naturalWidth)ctx.drawImage(frameTinted(),0,0,W,H);
+  if($('dt').checked)drawDate();
 }
 frame.onload=render;shade.onload=()=>{shadeKey='';render();};
 
@@ -546,6 +563,7 @@ function setFont(name){
 $('fonts').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(b){setFont(b.dataset.f);$('msg').textContent='';}});
 let savedFont='Maumoon';try{const v=localStorage.getItem('jv_font');if(['MvMAG','Maumoon','AKVeliLight','AKVeliRegular','AKVeliBold'].includes(v))savedFont=v;}catch{}
 setFont(savedFont);
+document.fonts.load('28px "MvMAG"').then(render).catch(()=>{});
 // custom font
 $('font').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f)return;
@@ -609,6 +627,10 @@ $('sw').innerHTML=PRESETS.map((p,i)=>`<button type="button" aria-label="${p.name
 $('sw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;C={...PRESETS[+b.dataset.i]};syncColors();render();});
 keys.forEach(k=>$('c_'+k).addEventListener('input',e=>{C[k]=e.target.value;syncColors();render();}));
 syncColors();
+try{$('dt').checked=localStorage.getItem('jv_dt')==='1';}catch{}
+$('dtval').value=localISO(new Date());$('dtval').hidden=!$('dt').checked;
+$('dt').addEventListener('change',()=>{$('dtval').hidden=!$('dt').checked;try{localStorage.setItem('jv_dt',$('dt').checked?'1':'0')}catch{}render();});
+$('dtval').addEventListener('input',render);
 try{$('bn').checked=localStorage.getItem('jv_bn')==='1';const t=localStorage.getItem('jv_bntext');if(t)$('bntext').value=t;}catch{}
 $('bntext').hidden=!$('bn').checked;
 $('bn').addEventListener('change',()=>{$('bntext').hidden=!$('bn').checked;try{localStorage.setItem('jv_bn',$('bn').checked?'1':'0')}catch{}render();});
