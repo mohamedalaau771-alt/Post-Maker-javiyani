@@ -133,6 +133,11 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
 .bgcol button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;font:600 11px system-ui;color:var(--mute)}
 .bgcol button.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
 .bgcol input{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:none;padding:2px;cursor:pointer}
+.aix{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.aix .btn{background:var(--bg)}
+.aix input{width:100%;min-height:44px;font:16px system-ui;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.aix .two{display:grid;grid-template-columns:1fr auto;gap:8px}
+.aix .two .btn{width:auto;padding:0 14px}
 .bgmsg{font-size:13px;color:var(--mute);text-align:center;min-height:1em;margin:0}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #edcv{background-color:#222;background-image:linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%),linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%);background-size:20px 20px;background-position:0 0,10px 10px}
@@ -147,6 +152,24 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px}
     </div>
     <canvas id="edcv"></canvas>
     <p class="edhint">Press and hold the photo to see the original</p>
+    <div class="aix">
+      <div class="two">
+        <button class="btn" type="button" id="axbtn">🪄 AI expand photo</button>
+        <button class="btn" type="button" id="axset" aria-label="AI expand settings">⚙️</button>
+      </div>
+      <div class="two" style="grid-template-columns:1fr 1fr">
+        <button class="btn" type="button" id="fxblur">🌫️ Blur expand (free)</button>
+        <button class="btn" type="button" id="fxmirror">🪞 Mirror expand (free)</button>
+      </div>
+      <div class="bar" id="axbar" hidden><i id="axfill"></i></div>
+      <p class="bgmsg" id="axmsg">Make the photo fill the post. Free options work offline; AI draws new scenery.</p>
+      <div id="axcfg" hidden>
+        <input type="url" id="axurl" placeholder="Worker link (https://….workers.dev)" autocomplete="off">
+        <input type="password" id="axtok" placeholder="App password" autocomplete="off" style="margin-top:8px">
+        <button class="btn" type="button" id="axsave" style="margin-top:8px">Save</button>
+      </div>
+      <button class="btn" type="button" id="axundo" hidden>↩️ Undo expand</button>
+    </div>
     <div class="bgrm">
       <button class="btn" type="button" id="bgbtn">✂️ Remove background</button>
       <div class="bar" id="bgbar" hidden><i id="bgfill"></i></div>
@@ -327,7 +350,7 @@ $('photo').addEventListener('change',e=>{
     src=document.createElement('canvas');src.width=Math.round(img.width*m);src.height=Math.round(img.height*m);
     const sc=src.getContext('2d',{willReadFrequently:true});sc.drawImage(img,0,0,src.width,src.height);
     srcData=sc.getImageData(0,0,src.width,src.height);
-    orig=src;cut=false;blurC=null;$('bgopt').hidden=true;$('bgcol').hidden=true;$('bgbtn').hidden=false;$('bgmsg').textContent='Works best with people. First time downloads the AI model (about 40 MB).';
+    preExpand=null;$('axundo').hidden=true;orig=src;cut=false;blurC=null;$('bgopt').hidden=true;$('bgcol').hidden=true;$('bgbtn').hidden=false;$('bgmsg').textContent='Works best with people. First time downloads the AI model (about 40 MB).';
     offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';applyEdits();render();
   };
   img.src=URL.createObjectURL(f);
@@ -388,6 +411,115 @@ $('bgopt').addEventListener('click',e=>{
     $('bgmsg').textContent='Works best with people.';setSource(orig);return;}
   bgMode=b.dataset.m;markBg();showBgCol();drawEd();render();
 });
+
+// ---- AI expand (Stability AI Outpaint through your Cloudflare Worker)
+let preExpand=null;
+function axCfg(){try{return{url:localStorage.getItem('jv_axurl')||'',tok:localStorage.getItem('jv_axtok')||''}}catch{return{url:'',tok:''}}}
+function showAxCfg(show){const c=axCfg();$('axurl').value=c.url;$('axtok').value=c.tok;$('axcfg').hidden=!show;}
+$('axset').addEventListener('click',()=>showAxCfg($('axcfg').hidden));
+$('axsave').addEventListener('click',()=>{
+  try{localStorage.setItem('jv_axurl',$('axurl').value.trim());localStorage.setItem('jv_axtok',$('axtok').value);}catch{}
+  $('axcfg').hidden=true;$('axmsg').textContent='Saved. Tap AI expand photo.';
+});
+function useNewBase(canvas){
+  orig=canvas;cut=false;blurC=null;$('bgopt').hidden=true;$('bgcol').hidden=true;$('bgbtn').hidden=false;
+  offX=offY=0;zoom=1;$('zoom').value=100;$('zv').textContent='100%';setSource(canvas);
+}
+$('axbtn').addEventListener('click',async()=>{
+  if(!orig)return;
+  const c=axCfg();if(!c.url||!c.tok){showAxCfg(true);$('axmsg').textContent='First add your worker link and password.';return;}
+  const btn=$('axbtn');btn.disabled=true;$('axbar').hidden=false;$('axfill').style.width='10%';
+  $('axmsg').textContent='Sending photo to AI…';
+  let tick=setInterval(()=>{const f=$('axfill');f.style.width=Math.min(90,parseFloat(f.style.width)+4)+'%';},800);
+  try{
+    // send at max 1024px, work out how much to add on each side for a 4:5 post
+    const m=Math.min(1,1024/Math.max(orig.width,orig.height));
+    const sc=document.createElement('canvas');sc.width=Math.round(orig.width*m);sc.height=Math.round(orig.height*m);
+    sc.getContext('2d').drawImage(orig,0,0,sc.width,sc.height);
+    const w=sc.width,h=sc.height,r=W/H;let L=0,R=0,U=0,D=0;
+    if(w/h>r+0.02){const p=Math.round(w/r)-h;U=Math.round(p*0.5);D=p-U;}
+    else if(w/h<r-0.02){const p=Math.round(h*r)-w;L=Math.round(p/2);R=p-L;}
+    else{L=R=Math.round(w*0.12);U=D=Math.round(h*0.12);}
+    const fd=new FormData();
+    fd.append('image',await new Promise(res=>sc.toBlob(res,'image/png')),'photo.png');
+    fd.append('left',L);fd.append('right',R);fd.append('up',U);fd.append('down',D);
+    $('axmsg').textContent='AI is drawing… (10–30 seconds)';
+    const resp=await fetch(c.url,{method:'POST',headers:{'X-App-Token':c.tok},body:fd});
+    if(!resp.ok){const t=await resp.text();throw new Error(resp.status===401?'Wrong password.':t.slice(0,160));}
+    const bm=await createImageBitmap(await resp.blob());
+    const k=Math.min(1,2000/Math.max(bm.width,bm.height));
+    const nc=document.createElement('canvas');nc.width=Math.round(bm.width*k);nc.height=Math.round(bm.height*k);
+    nc.getContext('2d').drawImage(bm,0,0,nc.width,nc.height);
+    preExpand=preExpand||orig;useNewBase(nc);
+    $('axfill').style.width='100%';$('axmsg').textContent='Expanded ✓';$('axundo').hidden=false;
+  }catch(err){
+    $('axmsg').textContent='Could not expand: '+(err.message||'check internet, link and password.');
+  }finally{clearInterval(tick);btn.disabled=false;setTimeout(()=>$('axbar').hidden=true,400);}
+});
+// ---- free expand: blur or mirror fill
+function padsFor(w,h){
+  const r=W/H;let L=0,R=0,U=0,D=0;
+  if(w/h>r+0.02){const p=Math.round(w/r)-h;U=Math.round(p/2);D=p-U;}
+  else if(w/h<r-0.02){const p=Math.round(h*r)-w;L=Math.round(p/2);R=p-L;}
+  else{L=R=Math.round(w*0.12);U=D=Math.round(h*0.12);}
+  return{L,R,U,D};
+}
+function softBlur(source,w,h,f){ // cheap strong blur: shrink then enlarge twice
+  const a=document.createElement('canvas');a.width=Math.max(4,w/f|0);a.height=Math.max(4,h/f|0);
+  const ax=a.getContext('2d');ax.imageSmoothingQuality='high';ax.drawImage(source,0,0,a.width,a.height);
+  const b=document.createElement('canvas');b.width=Math.max(8,a.width*3);b.height=Math.max(8,a.height*3);
+  const bx=b.getContext('2d');bx.imageSmoothingQuality='high';bx.drawImage(a,0,0,b.width,b.height);
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const cx=c.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(b,0,0,w,h);return c;
+}
+function featherPhoto(x,NW,NH,px,py,pw,ph){
+  // draw the real photo sharp, fading softly into the added space on the sides that got new space
+  const L2=px,U2=py,R2=NW-px-pw,D2=NH-py-ph,fe=Math.round(Math.min(pw,ph)*0.08);
+  const g=document.createElement('canvas');g.width=NW;g.height=NH;const gx=g.getContext('2d');
+  gx.drawImage(orig,px,py,pw,ph);
+  const mk=document.createElement('canvas');mk.width=NW;mk.height=NH;const k2=mk.getContext('2d');
+  const lg=(x0,y0,x1,y1)=>{const q=k2.createLinearGradient(x0,y0,x1,y1);q.addColorStop(0,'rgba(0,0,0,0)');q.addColorStop(1,'#000');return q;};
+  const iL=L2>0?fe:0,iR=R2>0?fe:0,iU=U2>0?fe:0,iD=D2>0?fe:0;
+  k2.fillStyle='#000';k2.fillRect(px+iL,py+iU,pw-iL-iR,ph-iU-iD);
+  if(iL){k2.fillStyle=lg(px,0,px+fe,0);k2.fillRect(px,py+iU,fe,ph-iU-iD);}
+  if(iR){k2.fillStyle=lg(px+pw,0,px+pw-fe,0);k2.fillRect(px+pw-fe,py+iU,fe,ph-iU-iD);}
+  if(iU){k2.fillStyle=lg(0,py,0,py+fe);k2.fillRect(px+iL,py,pw-iL-iR,fe);}
+  if(iD){k2.fillStyle=lg(0,py+ph,0,py+ph-fe);k2.fillRect(px+iL,py+ph-fe,pw-iL-iR,fe);}
+  gx.globalCompositeOperation='destination-in';gx.drawImage(mk,0,0);
+  x.drawImage(g,0,0);
+}
+function freeExpand(mode){
+  if(!orig)return;
+  const w=orig.width,h=orig.height,{L,R,U,D}=padsFor(w,h);
+  let NW=w+L+R,NH=h+U+D;const k=Math.min(1,2000/Math.max(NW,NH));
+  NW=Math.round(NW*k);NH=Math.round(NH*k);
+  const pw=Math.round(w*k),ph=Math.round(h*k),px=Math.round(L*k),py=Math.round(U*k);
+  const c=document.createElement('canvas');c.width=NW;c.height=NH;const x=c.getContext('2d');
+  const m=document.createElement('canvas');m.width=NW;m.height=NH;const mx=m.getContext('2d');
+  if(mode==='blur'){
+    // photo enlarged to cover everything, then blurred
+    const s=Math.max(NW/w,NH/h),cw=w*s,ch=h*s;
+    mx.drawImage(orig,(NW-cw)/2,(NH-ch)/2,cw,ch);
+    x.drawImage(softBlur(m,NW,NH,30),0,0);x.fillStyle='rgba(0,0,0,.15)';x.fillRect(0,0,NW,NH);
+  }else{
+    // mirror the photo's edges into the new space, then blur it
+    mx.drawImage(orig,px,py,pw,ph);
+    const flip=(sx,sy,sw,sh,dx,dy,dw,dh,fx,fy)=>{mx.save();mx.translate(dx+(fx?dw:0),dy+(fy?dh:0));mx.scale(fx?-1:1,fy?-1:1);mx.drawImage(orig,sx,sy,sw,sh,0,0,dw,dh);mx.restore();};
+    const U2=py,D2=NH-py-ph,L2=px,R2=NW-px-pw;
+    if(U2>0)flip(0,0,w,Math.min(h,U2/k),px,0,pw,U2,false,true);
+    if(D2>0)flip(0,h-Math.min(h,D2/k),w,Math.min(h,D2/k),px,py+ph,pw,D2,false,true);
+    if(L2>0)flip(0,0,Math.min(w,L2/k),h,0,py,L2,ph,true,false);
+    if(R2>0)flip(w-Math.min(w,R2/k),0,Math.min(w,R2/k),h,px+pw,py,R2,ph,true,false);
+    x.drawImage(softBlur(m,NW,NH,16),0,0);
+  }
+  featherPhoto(x,NW,NH,px,py,pw,ph);
+  preExpand=preExpand||orig;useNewBase(c);
+  $('axmsg').textContent=(mode==='blur'?'Blur':'Mirror')+' expand done ✓';$('axundo').hidden=false;
+}
+$('fxblur').addEventListener('click',()=>freeExpand('blur'));
+$('fxmirror').addEventListener('click',()=>freeExpand('mirror'));
+
+$('axundo').addEventListener('click',()=>{if(preExpand){useNewBase(preExpand);preExpand=null;}$('axundo').hidden=true;$('axmsg').textContent='Back to the original photo.';});
 
 $('openedit').addEventListener('click',()=>{
   if(!photo){$('msg').textContent='Choose a photo first.';return;}
